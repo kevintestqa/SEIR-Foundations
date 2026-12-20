@@ -233,7 +233,8 @@ Resources:
           Subnets: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]
           SecurityGroups: [!Ref BankSG]
       ServiceRegistries:
-        - {RegistryArn: !GetAtt BankDiscovery.Arn, ContainerName: bank-tls, ContainerPort: 8765}
+        # A-record discovery with awsvpc registers the task IP; ContainerName/Port are SRV-only (cf. PR #40).
+        - {RegistryArn: !GetAtt BankDiscovery.Arn}
   GatewayService:
     Type: AWS::ECS::Service
     DependsOn: [BankService, IngressProxy, IngressBank]
@@ -250,7 +251,7 @@ Resources:
           Subnets: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]
           SecurityGroups: [!Ref GatewaySG]
       ServiceRegistries:
-        - {RegistryArn: !GetAtt GatewayDiscovery.Arn, ContainerName: proxy-mcp, ContainerPort: 8000}
+        - {RegistryArn: !GetAtt GatewayDiscovery.Arn}
 Outputs:
   ClusterArn: {Value: !Ref ClusterArn}
   GatewayServiceName: {Value: !GetAtt GatewayService.Name}

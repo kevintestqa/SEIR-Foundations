@@ -3,11 +3,13 @@ import os
 import tempfile
 import uvicorn
 from pathlib import Path
+from b3.audit_logging import configure_audit_logging
 
 
 def main():
     if os.getenv("B3_PRIVATE_ONLY") != "yes":
         raise SystemExit("B3_PRIVATE_ONLY=yes required")
+    configure_audit_logging()
     cert = os.getenv("BANK_TLS_CERT_PEM", "")
     key = os.getenv("BANK_TLS_KEY_PEM", "")
     if "BEGIN CERTIFICATE" not in cert or "PRIVATE KEY" not in key:
