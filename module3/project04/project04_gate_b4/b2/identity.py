@@ -41,8 +41,10 @@ class JWTVerifier:
             raise AuthenticationFailed('invalid_token')
         try:
             key = self.client.get_signing_key_from_jwt(token)
+            # nbf is optional (RFC 7519) and Cognito M2M access tokens omit it. PyJWT still
+            # rejects a token whose nbf is present and in the future (test_future_nbf).
             claims = jwt.decode(token, key.key, algorithms=['RS256'], audience=self.audience,
-                                issuer=self.issuer, options={'require': ['iss','sub','aud','exp','iat','nbf']}, leeway=30)
+                                issuer=self.issuer, options={'require': ['iss','sub','aud','exp','iat']}, leeway=30)
             if claims.get('token_use') == 'id':
                 raise AuthenticationFailed('id_token_not_allowed')
             if not isinstance(claims.get('scope',''), str):

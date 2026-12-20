@@ -24,6 +24,7 @@ def token(**changes):
     payload=dict(iss=ISS,sub='student01',aud=AUD,exp=now+3600,iat=now,nbf=now,
         client_id='classroom',scope='banking:read',roles=['ledger_observer'],account_ids=[1001])
     payload.update(changes)
+    payload={k:v for k,v in payload.items() if v is not None}  # claim=None omits it
     return jwt.encode(payload,KEY,algorithm='RS256',headers={'kid':'test-key'})
 
 async def opa_handler(req):
@@ -59,6 +60,8 @@ def test_wrong_issuer(client):assert post(client,authorization=token(iss='https:
 def test_expired(client):assert post(client,authorization=token(exp=int(time.time())-200)).status_code==401
 
 def test_future_nbf(client):assert post(client,authorization=token(nbf=int(time.time())+200)).status_code==401
+
+def test_missing_nbf_accepted(client):assert post(client,authorization=token(nbf=None)).status_code==200
 
 def test_wrong_alg(client):
     unsigned=jwt.encode(dict(iss=ISS,sub='x',aud=AUD,exp=int(time.time())+1000), 'x'*32, algorithm='HS256')

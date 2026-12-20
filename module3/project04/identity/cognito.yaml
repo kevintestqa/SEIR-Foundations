@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  SEIR Project04 Gate B - Cognito M2M token issuer for the MCP gateway.
+  Student addition (B1 decision); synthetic lab only, no human users.
+Parameters:
+  DomainPrefix:
+    Type: String
+    AllowedPattern: '^[a-z0-9-]{3,63}$'
+    Description: Globally unique Cognito domain prefix for the /oauth2/token endpoint
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: seir-project04-gate-b
+      # Essentials is required for V3 pre token generation (access-token claims for M2M).
+      UserPoolTier: ESSENTIALS
+      DeletionProtection: INACTIVE
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      LambdaConfig:
+        PreTokenGenerationConfig:
+          LambdaArn: !GetAtt ClaimsFunction.Arn
+          LambdaVersion: V3_0
+  Domain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref DomainPrefix
+      UserPoolId: !Ref UserPool
+  ResourceServer:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      UserPoolId: !Ref UserPool
+      Identifier: seir-mcp
+      Name: SEIR MCP gateway
+      Scopes:
+        - {ScopeName: 'banking:read', ScopeDescription: Read-only synthetic banking tools}
+  # Entitled client: the Lambda grants ledger_observer on account 1001.
+  ObserverClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: ResourceServer
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: seir-b-observer
+      GenerateSecret: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [client_credentials]
+      AllowedOAuthScopes: [seir-mcp/banking:read]
+      AccessTokenValidity: 15
+      TokenValidityUnits: {AccessToken: minutes}
+  # Second client: genuinely signed tokens whose aud is its own client ID, used for wrong-audience tests.
+  OtherClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: ResourceServer
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: seir-b-other
+      GenerateSecret: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [client_credentials]
+      AllowedOAuthScopes: [seir-mcp/banking:read]
+      AccessTokenValidity: 15
+      TokenValidityUnits: {AccessToken: minutes}
+  ClaimsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      Policies:
+        - PolicyName: ReadClientNames
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # userpool/* avoids a circular reference (the pool references this function).
+              - Effect: Allow
+                Action: 'cognito-idp:DescribeUserPoolClient'
+                Resource: !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*'
+  ClaimsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: V3 pre token generation - adds aud, roles and account_ids to M2M access tokens
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt ClaimsRole.Arn
+      Timeout: 5
+      Environment:
+        Variables:
+          # Entitlements by app client name. Unknown clients get no roles and no accounts (policy denies).
+          CLAIMS_BY_CLIENT_NAME: '{"seir-b-observer": {"roles": ["ledger_observer"], "account_ids": [1001]}}'
+      Code:
+        ZipFile: |
+          """Add gateway claims to Cognito M2M access tokens. Logs nothing about tokens."""
+          import json
+          import os
+          import boto3
+
+          COGNITO = boto3.client("cognito-idp")
+          CLAIMS = json.loads(os.environ["CLAIMS_BY_CLIENT_NAME"])
+          NAMES = {}
+
+
+          def handler(event, context):
+              client_id = event["callerContext"]["clientId"]
+              if client_id not in NAMES:
+                  NAMES[client_id] = COGNITO.describe_user_pool_client(
+                      UserPoolId=event["userPoolId"], ClientId=client_id)["UserPoolClient"]["ClientName"]
+              grant = CLAIMS.get(NAMES[client_id], {"roles": [], "account_ids": []})
+              granted_scopes = event.get("request", {}).get("scopes", [])
+              access = {"claimsToAddOrOverride": {
+                  # Cognito only allows aud equal to the calling app client ID.
+                  "aud": client_id, "roles": grant["roles"], "account_ids": grant["account_ids"]}}
+              # Policy expects the bare scope; add it only when the prefixed scope was granted.
+              if "seir-mcp/banking:read" in granted_scopes:
+                  access["scopesToAdd"] = ["banking:read"]
+              event["response"] = {"claimsAndScopeOverrideDetails": {"accessTokenGeneration": access}}
+              return event
+  ClaimsPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ClaimsFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
+Outputs:
+  UserPoolId: {Value: !Ref UserPool}
+  Issuer: {Value: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}'}
+  JwksUrl: {Value: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}/.well-known/jwks.json'}
+  TokenEndpoint: {Value: !Sub 'https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/token'}
+  ObserverClientId: {Value: !Ref ObserverClient}
+  OtherClientId: {Value: !Ref OtherClient}

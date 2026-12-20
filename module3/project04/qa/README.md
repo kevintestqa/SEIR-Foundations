@@ -13,6 +13,7 @@ tests against the **deployed** system, written as Gherkin so the feature files d
 | `features/a4_task_definitions.feature` | The running gateway task has no DB credential; the bank task has only the reader credential; images pinned by digest; ECR immutable and scanned | ECS and ECR describe APIs | 1, 5 |
 | `features/a4_in_vpc_reachability.feature` | Real connection attempts from three network positions: the gateway's SG, the smoke client's SG and another VPC workload's SG | One-off Fargate tasks running `probe.py` | 2, 3, 6, 7 |
 | `features/a4_audit_trail.feature` | Both services emit strict audit events to CloudWatch, gateway calls correlate to bank events, and no secrets or request details appear in logs | CloudWatch Logs, Secrets Manager (values compared, never printed) | 8 |
+| `features/b2_live_identity.feature` | The B2 proxy with **real Cognito tokens**: entitled reads, account-scope denials, contract rejections, wrong audience, tampered and unsigned tokens, an MCP SDK client flow, and fail-closed on OPA outage | Local B2 stack + `identity/` Cognito stack | B2 1–4, 7 |
 
 Each in-VPC scenario includes a **positive control**, a connection that must succeed, so a "blocked" result
 cannot be explained by broken DNS or networking. `probe.py` was also checked locally with a deliberately wrong
@@ -44,6 +45,13 @@ python -m pytest -m invpc -v -s                 # launches 3 Fargate probe tasks
 ```
 
 Run the audit trail feature after `scripts/verify.sh` or the in-VPC probes, so there is recent traffic to inspect.
+
+The B2 identity feature needs the Cognito stack (`../identity`) and a local B2 stack (OPA container
+`seir-b2-opa`, A4 MCP on 127.0.0.1:8001, B2 proxy on 127.0.0.1:8000; see `project04_gate_b2/B2_REPORT.md`):
+
+```bash
+python -m pytest -m local -v                    # real Cognito tokens against the local proxy; stops/starts OPA once
+```
 
 ## Design notes
 
