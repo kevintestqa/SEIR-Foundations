@@ -96,7 +96,9 @@ def zero_running(legacy):
 
 @given("B3 log events from the last 60 minutes are collected", target_fixture="b3logs")
 def collect_logs(aws, b3env):
-    logs, start, lines = aws.client("logs"), int((time.time() - 3600) * 1000), {}
+    # B3_AUDIT_WINDOW_MIN narrows the window, e.g. to only the period after a redeploy.
+    minutes = int(os.getenv("B3_AUDIT_WINDOW_MIN", "60"))
+    logs, start, lines = aws.client("logs"), int((time.time() - minutes * 60) * 1000), {}
     for key in ("GatewayLogs", "BankLogs", "OpaLogs"):
         pages = logs.get_paginator("filter_log_events").paginate(
             logGroupName=b3env["b3"]["resources"][key], startTime=start)
