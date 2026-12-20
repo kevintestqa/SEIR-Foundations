@@ -98,11 +98,25 @@ Audit evidence (post-fix, 6-minute window): 12 proxy events covering `allow/OK`,
 
 ## Cost
 
-Hourly-billed resources ran from 21:22Z (Lab 03) to teardown; see Cleanup. B3 adds two Fargate tasks (gateway 1 vCPU / 2 GB) and Cloud Map; Cognito costs only per M2M token.
+Hourly-billed resources ran ~21:22–22:12Z (≈ 50 min of Lab 03; B3 ~21:43–21:56Z). B3 adds two Fargate tasks (gateway 1 vCPU / 2 GB) and Cloud Map; Cognito costs only per M2M token.
+
+## B4 evidence captured while B3 was up
+
+`project04_gate_b4/scripts/b4_verify_aws_readonly.sh` (read-only) exited 0: Gateway and Bank services desired/running `1 1`; A4 MCP service count zero. Its security-group output prints `Egress: IpPermissions`, i.e. the ingress rules twice (identical in all three groups); recorded for the B4 report.
 
 ## Cleanup
 
-To be completed at teardown with `ACK_DOWN=yes bash ops/down.sh` (B3 + probe + A4 + Lab 03; Cognito kept).
+`ACK_DOWN=yes bash ops/down.sh all` (student script), 21:55–22:12Z, exit 0:
+
+| Step | Result |
+|---|---|
+| QA probe stack | deleted |
+| B3 stack (`scripts/cleanup.sh`) | deleted |
+| B3 ECR repos (gateway, bank, opa) and TLS secret, which B3 cleanup retains | deleted (secret without recovery window, so the name can be reused) |
+| A4 stack and ECR repos (`scripts/cleanup.sh`) | deleted |
+| Lab 03 stack, RDS ledger, ECR repo (`scripts/cleanup_aws.sh`) | deleted |
+
+Leftover sweep: no Project 04 stacks except `seir-m3-project04-identity` (kept, idle cost ~0); NAT 0, RDS 0, ALB 0, Elastic IPs 0; no `10.83.0.0/16` VPC; no Cloud Map namespaces; ECR holds only `ecs-agent-classroom` and `seir-cobol-finance` (pre-existing); the only SEIR secret is the identity stack's client credentials.
 
 ## Declarations
 
