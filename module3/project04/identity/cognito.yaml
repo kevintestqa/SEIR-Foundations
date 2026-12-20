@@ -59,6 +59,16 @@ Resources:
       AllowedOAuthScopes: [seir-mcp/banking:read]
       AccessTokenValidity: 15
       TokenValidityUnits: {AccessToken: minutes}
+  # Client credentials for in-VPC test clients (B3 positive tests), injected by ECS; never printed.
+  ClientCredentials:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: seir/m3/project04/identity/m2m-clients
+      Description: Cognito M2M test client credentials for SEIR Project 04 (synthetic lab)
+      SecretString: !Sub
+        - '{"token_endpoint":"https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/token","observer_id":"${ObserverClient}","observer_secret":"${ObserverSecret}","other_id":"${OtherClient}","other_secret":"${OtherSecret}"}'
+        - ObserverSecret: !GetAtt ObserverClient.ClientSecret
+          OtherSecret: !GetAtt OtherClient.ClientSecret
   ClaimsRole:
     Type: AWS::IAM::Role
     Properties:
@@ -128,3 +138,4 @@ Outputs:
   TokenEndpoint: {Value: !Sub 'https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/token'}
   ObserverClientId: {Value: !Ref ObserverClient}
   OtherClientId: {Value: !Ref OtherClient}
+  ClientCredentialsSecretArn: {Value: !Ref ClientCredentials}

@@ -1,0 +1,55 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  SEIR Project04 QA - one-off B3 probe task definition (student addition). Runs the B3 gateway image
+  with Cognito client credentials and the lab CA injected; launched by qa/test_b3_in_vpc_identity.py.
+Parameters:
+  ClientImage: {Type: String, Description: B3 gateway image by digest (contains httpx and the MCP SDK)}
+  TlsSecretArn: {Type: String}
+  ClientCredentialsSecretArn: {Type: String}
+Resources:
+  ProbeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 7}
+  ProbeExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy']
+      Policies:
+        - PolicyName: ReadProbeSecrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement: [{Effect: Allow, Action: 'secretsmanager:GetSecretValue', Resource: [!Ref TlsSecretArn, !Ref ClientCredentialsSecretArn]}]
+  ProbeTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: 'sts:AssumeRole'}]
+  ProbeTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: seir-m3-project04-qa-b3-probe
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      RuntimePlatform: {CpuArchitecture: X86_64, OperatingSystemFamily: LINUX}
+      ExecutionRoleArn: !GetAtt ProbeExecutionRole.Arn
+      TaskRoleArn: !GetAtt ProbeTaskRole.Arn
+      ContainerDefinitions:
+        - Name: probe
+          Image: !Ref ClientImage
+          Essential: true
+          Command: [python, -c, "print('probe: pass checks via command override')"]
+          Secrets:
+            - {Name: CA_PEM, ValueFrom: !Sub '${TlsSecretArn}:ca_cert::'}
+            - {Name: CLIENTS_JSON, ValueFrom: !Ref ClientCredentialsSecretArn}
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: {awslogs-group: !Ref ProbeLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: probe}
+Outputs:
+  ProbeTaskArn: {Value: !Ref ProbeTask}
+  ProbeLogGroup: {Value: !Ref ProbeLogs}

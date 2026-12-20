@@ -78,26 +78,35 @@ def to_check(stacks, row):
 
 
 def run_probe(aws, stacks, group, checks):
-    """Run probe.py in a one-off SmokeTask placed in `group`; return exit code and parsed results."""
-    ecs, a4 = aws.client("ecs"), stacks["a4"]["outputs"]
+    """Run probe.py in a one-off A4 SmokeTask placed in `group`; return exit code and parsed results."""
+    a4 = stacks["a4"]["outputs"]
+    result = run_task_probe(aws, cluster=a4["ClusterArn"], task_definition=a4["SmokeTaskArn"], container="smoke",
+                            subnets=[a4["PrivateSubnetA"], a4["PrivateSubnetB"]],
+                            security_group=group_id(stacks, group), log_group=stacks["a4"]["resources"]["OpsLogs"],
+                            stream_prefix="smoke", source=PROBE_SOURCE, checks=checks)
+    return {"group": group, **result}
+
+
+def run_task_probe(aws, *, cluster, task_definition, container, subnets, security_group, log_group,
+                   stream_prefix, source, checks):
+    """Run `python -c <source> <checks>` in a one-off Fargate task; collect JSON result lines from CloudWatch."""
+    ecs = aws.client("ecs")
     response = ecs.run_task(
-        cluster=a4["ClusterArn"], launchType="FARGATE", taskDefinition=a4["SmokeTaskArn"],
-        startedBy="seir-qa-probe",
+        cluster=cluster, launchType="FARGATE", taskDefinition=task_definition, startedBy="seir-qa-probe",
         networkConfiguration={"awsvpcConfiguration": {
-            "subnets": [a4["PrivateSubnetA"], a4["PrivateSubnetB"]],
-            "securityGroups": [group_id(stacks, group)], "assignPublicIp": "DISABLED"}},
+            "subnets": subnets, "securityGroups": [security_group], "assignPublicIp": "DISABLED"}},
         overrides={"containerOverrides": [
-            {"name": "smoke", "command": ["python", "-c", PROBE_SOURCE, json.dumps(checks)]}]})
+            {"name": container, "command": ["python", "-c", source, json.dumps(checks)]}]})
     if response["failures"]:
         raise RuntimeError(f"run_task failed: {response['failures']}")
     task_arn = response["tasks"][0]["taskArn"]
-    ecs.get_waiter("tasks_stopped").wait(cluster=a4["ClusterArn"], tasks=[task_arn],
+    ecs.get_waiter("tasks_stopped").wait(cluster=cluster, tasks=[task_arn],
                                          WaiterConfig={"Delay": 6, "MaxAttempts": 60})
-    task = ecs.describe_tasks(cluster=a4["ClusterArn"], tasks=[task_arn])["tasks"][0]
+    task = ecs.describe_tasks(cluster=cluster, tasks=[task_arn])["tasks"][0]
 
     logs = aws.client("logs")
-    group_name = stacks["a4"]["resources"]["OpsLogs"]
-    stream = f"smoke/smoke/{task_arn.rsplit('/', 1)[-1]}"
+    group_name = log_group
+    stream = f"{stream_prefix}/{container}/{task_arn.rsplit('/', 1)[-1]}"
     results = []
     for _ in range(10):  # CloudWatch delivery can lag the task stopping
         try:
@@ -108,5 +117,5 @@ def run_probe(aws, stacks, group, checks):
         if len(results) >= len(checks):
             break
         time.sleep(3)
-    return {"group": group, "task": task_arn, "exit_code": task["containers"][0].get("exitCode"),
+    return {"task": task_arn, "exit_code": task["containers"][0].get("exitCode"),
             "stopped_reason": task.get("stoppedReason"), "checks": len(checks), "results": results}

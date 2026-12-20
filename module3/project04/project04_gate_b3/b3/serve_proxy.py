@@ -3,6 +3,7 @@ import os
 import tempfile
 from pathlib import Path
 import uvicorn
+from b3.audit_logging import configure_audit_logging
 from b2.identity import JWTVerifier
 from b2.policy import OPAAuthorizer
 from b2.proxy import create_app
@@ -16,6 +17,7 @@ def make_app():
         upstream="http://127.0.0.1:8001/mcp")
 
 if __name__ == "__main__":
+    configure_audit_logging()
     certificate = os.environ.get("MCP_TLS_CERT_PEM", "")
     private_key = os.environ.get("MCP_TLS_KEY_PEM", "")
     if "BEGIN CERTIFICATE" not in certificate or "PRIVATE KEY" not in private_key:
