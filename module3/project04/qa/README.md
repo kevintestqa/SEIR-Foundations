@@ -1,0 +1,56 @@
+# Project 04 QA layer — executable Gherkin checks for Gate A4
+
+**Student addition, not course material.** The course packages ship unit tests that use mocks plus a happy-path
+smoke task. This folder adds the checks a QA engineer would expect before calling a deployment secure: negative
+tests against the **deployed** system, written as Gherkin so the feature files double as documentation.
+
+## What is tested
+
+| Feature file | What it proves | How | A4 criteria |
+|---|---|---|---|
+| `features/a4_network_boundaries.feature` | Every security group allows only its intended caller; the gateway has no route to RDS; no public IPs, internet gateway routes or new load balancers | EC2, ECS and ELB describe APIs | 2, 3, 4 |
+| `features/a4_iam_least_privilege.feature` | Each execution role reads only its own task's secrets; application task roles have no AWS permissions | IAM policy simulation (no secrets read) | 5 |
+| `features/a4_task_definitions.feature` | The running gateway task has no DB credential; the bank task has only the reader credential; images pinned by digest; ECR immutable and scanned | ECS and ECR describe APIs | 1, 5 |
+| `features/a4_in_vpc_reachability.feature` | Real connection attempts from three network positions: the gateway's SG, the smoke client's SG and another VPC workload's SG | One-off Fargate tasks running `probe.py` | 2, 3, 6, 7 |
+| `features/a4_audit_trail.feature` | Both services emit strict audit events to CloudWatch, gateway calls correlate to bank events, and no secrets or request details appear in logs | CloudWatch Logs, Secrets Manager (values compared, never printed) | 8 |
+
+Each in-VPC scenario includes a **positive control**, a connection that must succeed, so a "blocked" result
+cannot be explained by broken DNS or networking. `probe.py` was also checked locally with a deliberately wrong
+expectation to confirm it fails (exit 1) when it should.
+
+## Layout
+
+```text
+qa/
+  features/*.feature        Gherkin scenarios (the documentation)
+  test_a4_*.py              pytest-bdd step definitions, one per feature
+  conftest.py               account guard, stack fixtures, shared Background step
+  a4lib.py                  helpers: SG rule flattening, IAM simulation, probe launcher
+  probe.py                  runs inside the probe task; stdlib + httpx + mcp only
+```
+
+## Running
+
+Requires the A4 stack (`seir-m3-project04-a4`) and Lab 03 Gate 02 stack (`seir-m3-lab03-gate02`) deployed, with
+AWS credentials for that account. Tests skip if a stack is missing.
+
+```bash
+python -m pip install -r requirements.txt
+cd module3/project04/qa
+export CONFIRM_ACCOUNT_ID=<12-digit account>   # refuses to run against any other account
+
+python -m pytest -m "aws and not invpc" -v      # read-only API checks, free
+python -m pytest -m invpc -v -s                 # launches 3 Fargate probe tasks (~1 Fargate minute each)
+```
+
+Run the audit trail feature after `scripts/verify.sh` or the in-VPC probes, so there is recent traffic to inspect.
+
+## Design notes
+
+- **Read-only, except the probes.** The probes start tasks from the existing `SmokeTask` definition, which has
+  no secrets, and only override its command and security group.
+- **Secrets never leave memory.** The audit feature fetches A4 secret values only to count matches in log lines.
+  Assertions report counts, not values.
+- **Expected values live in the feature files.** To change an allowed path, change the Gherkin first.
+- **Known gaps:** no TLS checks (A4 is plaintext by design; B3 adds TLS), no per-account authorization checks
+  (Gate B), and the legacy Lab 03 public ALB is out of scope.
