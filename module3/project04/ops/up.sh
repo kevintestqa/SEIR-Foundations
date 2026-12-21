@@ -11,6 +11,7 @@ export AWS_REGION=${AWS_REGION:-us-east-1} CONFIRM_ACCOUNT_ID
 export BASE_STACK=seir-m3-lab03-gate02 A4_STACK=seir-m3-project04-a4 B3_STACK=seir-m3-project04-b3
 IDENTITY_STACK=seir-m3-project04-identity
 PROBE_STACK=seir-m3-project04-qa-b3-probe
+C4_STACK=seir-m3-project04-c4
 export B3_TLS_SECRET_NAME=seir/m3/project04/b3/classroom-tls
 TARGET=${1:-b3}
 
@@ -93,8 +94,36 @@ up_b3_probe() {
     "ClientCredentialsSecretArn=$(output "$IDENTITY_STACK" ClientCredentialsSecretArn)"
 }
 
+up_c4() {
+  # C4 needs only the Lab 03 VPC, private subnets and ECS cluster (not A4/B3).
+  up_lab03
+  local repo=seir-m3-project04-c4 acct image
+  acct=$(aws sts get-caller-identity --query Account --output text)
+  if ! aws ecr describe-images --region "$AWS_REGION" --repository-name "$repo" --image-ids imageTag=c4 >/dev/null 2>&1; then
+    step "C4: build and push image"
+    (cd "$P04/project04_gate_c4" && ACK_C4_IMAGE=yes bash scripts/build_push.sh)
+  fi
+  image="$acct.dkr.ecr.$AWS_REGION.amazonaws.com/$repo@$(aws ecr describe-images --region "$AWS_REGION" \
+    --repository-name "$repo" --image-ids imageTag=c4 --query 'imageDetails[0].imageDigest' --output text)"
+  export ECS_CLUSTER_ARN PRIVATE_SUBNET_A PRIVATE_SUBNET_B VPC_ID TASK_SG
+  ECS_CLUSTER_ARN=$(output "$BASE_STACK" ClusterName)
+  PRIVATE_SUBNET_A=$(output "$BASE_STACK" PrivateSubnetA)
+  PRIVATE_SUBNET_B=$(output "$BASE_STACK" PrivateSubnetB)
+  VPC_ID=$(aws cloudformation describe-stack-resource --region "$AWS_REGION" --stack-name "$BASE_STACK" \
+    --logical-resource-id Vpc --query StackResourceDetail.PhysicalResourceId --output text)
+  if exists "$C4_STACK"; then step "C4: already up"; return; fi
+  step "C4: deploy workflow RDS + task definitions (~10 min)"
+  (cd "$P04/project04_gate_c4" && IMAGE_URI="$image" ACK_C4_COSTS=yes bash scripts/deploy.sh)
+  TASK_SG=$(output "$C4_STACK" TaskSecurityGroup)
+  step "C4: provision workflow_app role"
+  (cd "$P04/project04_gate_c4" && bash scripts/run_task.sh provision)
+  step "C4: migrate checkpoint schema"
+  (cd "$P04/project04_gate_c4" && bash scripts/run_task.sh migrate)
+  echo "Next: run_task.sh start/inspect/resume (see project04_gate_c4/README.md)"
+}
+
 case "$TARGET" in
-  lab03) up_lab03 ;; a4) up_a4 ;; identity) up_identity ;; b3) up_b3 ;;
-  *) echo "usage: up.sh [lab03|a4|identity|b3]" >&2; exit 2 ;;
+  lab03) up_lab03 ;; a4) up_a4 ;; identity) up_identity ;; b3) up_b3 ;; c4) up_c4 ;;
+  *) echo "usage: up.sh [lab03|a4|identity|b3|c4]" >&2; exit 2 ;;
 esac
 step "done: $TARGET"

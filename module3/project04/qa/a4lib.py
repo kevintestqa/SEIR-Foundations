@@ -88,18 +88,30 @@ def run_probe(aws, stacks, group, checks):
 
 
 def run_task_probe(aws, *, cluster, task_definition, container, subnets, security_group, log_group,
-                   stream_prefix, source, checks):
-    """Run `python -c <source> <checks>` in a one-off Fargate task; collect JSON result lines from CloudWatch."""
+                   stream_prefix, source=None, checks=(), command=None, wait=True):
+    """Run `python -c <source> <checks>` (or `command`) in a one-off Fargate task; collect CloudWatch lines.
+
+    With wait=False, returns {"task": arn} immediately (for concurrency tests); call collect_task() later.
+    """
     ecs = aws.client("ecs")
     response = ecs.run_task(
         cluster=cluster, launchType="FARGATE", taskDefinition=task_definition, startedBy="seir-qa-probe",
         networkConfiguration={"awsvpcConfiguration": {
             "subnets": subnets, "securityGroups": [security_group], "assignPublicIp": "DISABLED"}},
         overrides={"containerOverrides": [
-            {"name": container, "command": ["python", "-c", source, json.dumps(checks)]}]})
+            {"name": container, "command": command or ["python", "-c", source, json.dumps(list(checks))]}]})
     if response["failures"]:
         raise RuntimeError(f"run_task failed: {response['failures']}")
     task_arn = response["tasks"][0]["taskArn"]
+    if not wait:
+        return {"task": task_arn}
+    return collect_task(aws, cluster=cluster, task_arn=task_arn, container=container, log_group=log_group,
+                        stream_prefix=stream_prefix, checks=checks)
+
+
+def collect_task(aws, *, cluster, task_arn, container, log_group, stream_prefix, checks=()):
+    """Wait for a probe task to stop; return exit code, raw log lines and parsed JSON result lines."""
+    ecs = aws.client("ecs")
     ecs.get_waiter("tasks_stopped").wait(cluster=cluster, tasks=[task_arn],
                                          WaiterConfig={"Delay": 6, "MaxAttempts": 60})
     task = ecs.describe_tasks(cluster=cluster, tasks=[task_arn])["tasks"][0]
@@ -107,15 +119,16 @@ def run_task_probe(aws, *, cluster, task_definition, container, subnets, securit
     logs = aws.client("logs")
     group_name = log_group
     stream = f"{stream_prefix}/{container}/{task_arn.rsplit('/', 1)[-1]}"
-    results = []
+    results, lines = [], []
     for _ in range(10):  # CloudWatch delivery can lag the task stopping
         try:
             events = logs.get_log_events(logGroupName=group_name, logStreamName=stream, startFromHead=True)["events"]
         except logs.exceptions.ResourceNotFoundException:
             events = []
-        results = [json.loads(e["message"]) for e in events if e["message"].startswith("{")]
-        if len(results) >= len(checks):
+        lines = [e["message"] for e in events]
+        results = [json.loads(m) for m in lines if m.startswith("{") and m.endswith("}")]
+        if (checks and len(results) >= len(checks)) or (not checks and lines):
             break
         time.sleep(3)
     return {"task": task_arn, "exit_code": task["containers"][0].get("exitCode"),
-            "stopped_reason": task.get("stoppedReason"), "checks": len(checks), "results": results}
+            "stopped_reason": task.get("stoppedReason"), "checks": len(checks), "results": results, "lines": lines}

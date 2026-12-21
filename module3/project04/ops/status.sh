@@ -6,6 +6,7 @@ printf '%-30s %-22s %s\n' STACK STATUS "BILLING"
 for entry in "seir-m3-lab03-gate02|NAT + ALB + RDS + 2 Fargate tasks (~\$0.15/hr)" "seir-m3-project04-qa-b3-probe|task definition only" \
              "seir-m3-project04-a4|2 Fargate tasks" \
              "seir-m3-project04-b3|2 Fargate tasks (gateway 1 vCPU)" \
+             "seir-m3-project04-c4|workflow RDS (db.t3.micro) + one-off tasks" \
              "seir-m3-project04-identity|~\$0 idle (per M2M token only)"; do
   name=${entry%%|*}; note=${entry#*|}
   status=$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$name" \

@@ -53,7 +53,23 @@ down_a4() {
   else step "A4: no stack"; fi
 }
 
+down_c4() {
+  # C4's RDS and security groups live in the Lab 03 VPC: remove C4 before Lab 03.
+  if exists seir-m3-project04-c4; then
+    step "C4: delete stack (DeletionPolicy creates a final RDS snapshot)"
+    aws cloudformation delete-stack --region "$AWS_REGION" --stack-name seir-m3-project04-c4
+    aws cloudformation wait stack-delete-complete --region "$AWS_REGION" --stack-name seir-m3-project04-c4
+  else step "C4: no stack"; fi
+  # The retained snapshot bills for storage; it holds only synthetic checkpoints.
+  for snap in $(aws rds describe-db-snapshots --region "$AWS_REGION" --snapshot-type manual \
+      --query "DBSnapshots[?starts_with(DBSnapshotIdentifier, 'seir-m3-project04-c4')].DBSnapshotIdentifier" --output text); do
+    aws rds delete-db-snapshot --region "$AWS_REGION" --db-snapshot-identifier "$snap" >/dev/null && echo "deleted snapshot $snap"
+  done
+  delete_repo seir-m3-project04-c4
+}
+
 down_all() {
+  down_c4
   down_a4
   if exists "$BASE_STACK"; then
     step "Lab 03: delete stack, RDS ledger and ECR repo (~10 min)"
@@ -70,8 +86,8 @@ down_identity() {
 }
 
 case "$TARGET" in
-  b3) down_b3 ;; a4) down_a4 ;; all) down_all ;; identity) down_all; down_identity ;;
-  *) echo "usage: down.sh [b3|a4|all|identity]" >&2; exit 2 ;;
+  b3) down_b3 ;; c4) down_c4 ;; a4) down_a4 ;; all) down_all ;; identity) down_all; down_identity ;;
+  *) echo "usage: down.sh [b3|c4|a4|all|identity]" >&2; exit 2 ;;
 esac
 step "done: $TARGET"
 bash "$P04/ops/status.sh"
