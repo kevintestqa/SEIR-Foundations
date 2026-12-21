@@ -1,0 +1,58 @@
+[
+  {
+    "control_id": "D4-01",
+    "filename": "d4-01-identity-cognito-b2-b3.json",
+    "description": "Real Cognito M2M tokens accepted/rejected by the B2 proxy locally and the B3 gateway in ECS",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  },
+  {
+    "control_id": "D4-02",
+    "filename": "d4-02-account-scope-b3.json",
+    "description": "B3 in-VPC: entitled account 1001 allowed (200), account 9999 denied (403), no bank call for denials",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  },
+  {
+    "control_id": "D4-03",
+    "filename": "d4-03-agent-least-privilege-a4-b3.json",
+    "description": "Two read tools only, write tool rejected, IAM simulation, legacy A4 MCP retired, ports blocked",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  },
+  {
+    "control_id": "D4-04",
+    "filename": "d4-04-audit-integrity-b3.json",
+    "description": "B3 CloudWatch audit counts, partial correlation, zero secret hits; logs unsigned",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  },
+  {
+    "control_id": "D4-06",
+    "filename": "d4-06-durable-response-c4.json",
+    "description": "C4 lifecycle across separate ECS tasks on the separate checkpoint RDS; reviewer unauthenticated",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  },
+  {
+    "control_id": "D4-07",
+    "filename": "d4-07-segmentation-tls-b3.json",
+    "description": "B3 TLS chain and hostname checks, client and gateway security group reachability probes",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  },
+  {
+    "control_id": "D4-08",
+    "filename": "d4-08-ledger-integrity.json",
+    "description": "SELECT-only reader role proof and unchanged balances across task replacement",
+    "reviewer": "kevin.willocks (student self-review; instructor review pending)",
+    "reviewed_at": "2026-12-21T01:30:00Z",
+    "verified_observation": true
+  }
+]

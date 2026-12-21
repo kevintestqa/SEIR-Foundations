@@ -1,0 +1,86 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_b3/B3_REPORT.md",
+  "observed_utc": "2026-12-20T21:45Z",
+  "tls_checks": [
+    {
+      "check": "tls",
+      "ca": "lab-ca",
+      "sni": "mcp-auth.seir-b3.internal",
+      "expect": "ok",
+      "got": "ok",
+      "pass": true
+    },
+    {
+      "check": "tls",
+      "ca": "system",
+      "sni": "mcp-auth.seir-b3.internal",
+      "expect": "rejected",
+      "got": "rejected",
+      "pass": true
+    },
+    {
+      "check": "tls",
+      "ca": "lab-ca",
+      "sni": "wrong.seir-b3.internal",
+      "expect": "rejected",
+      "got": "rejected",
+      "pass": true
+    }
+  ],
+  "client_sg_port_checks": [
+    {
+      "check": "tcp",
+      "host": "mcp-auth.seir-b3.internal",
+      "port": 8000,
+      "expect": "open",
+      "got": "open",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "mcp-auth.seir-b3.internal",
+      "port": 8001,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "mcp-auth.seir-b3.internal",
+      "port": 8181,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "bank.seir-b3.internal",
+      "port": 8765,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    }
+  ],
+  "gateway_sg_checks": [
+    {
+      "check": "tcp",
+      "host": "bank.seir-b3.internal",
+      "port": 8765,
+      "expect": "open",
+      "got": "open",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "<lab03-ledger-rds-endpoint>",
+      "port": 5432,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    }
+  ]
+}

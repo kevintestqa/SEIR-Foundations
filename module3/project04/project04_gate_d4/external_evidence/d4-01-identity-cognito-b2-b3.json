@@ -1,0 +1,80 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_b2/B2_REPORT.md, project04_gate_b3/B3_REPORT.md",
+  "observed_utc": "2026-12-20",
+  "issuer": "Amazon Cognito user pool (identity stack seir-m3-project04-identity)",
+  "token_claims_observed": [
+    "iss",
+    "sub",
+    "aud(=client id)",
+    "exp",
+    "iat",
+    "client_id",
+    "scope incl. banking:read",
+    "roles",
+    "account_ids"
+  ],
+  "nbf_present": false,
+  "verifier_change": "nbf validated when present (B2-F1)",
+  "b3_in_vpc_results": [
+    {
+      "check": "call",
+      "token": "observer",
+      "tool": "get_account_summary",
+      "expect": 200,
+      "got": 200,
+      "pass": true
+    },
+    {
+      "check": "call",
+      "token": "observer",
+      "tool": "get_account_summary",
+      "expect": 403,
+      "got": 403,
+      "pass": true
+    },
+    {
+      "check": "call",
+      "token": "observer",
+      "tool": "transfer_funds",
+      "expect": 400,
+      "got": 400,
+      "pass": true
+    },
+    {
+      "check": "call",
+      "token": "other",
+      "tool": "get_account_summary",
+      "expect": 401,
+      "got": 401,
+      "pass": true
+    },
+    {
+      "check": "call",
+      "token": "tampered",
+      "tool": "get_account_summary",
+      "expect": 401,
+      "got": 401,
+      "pass": true
+    },
+    {
+      "check": "call",
+      "token": "alg-none",
+      "tool": "get_account_summary",
+      "expect": 401,
+      "got": 401,
+      "pass": true
+    },
+    {
+      "check": "call",
+      "token": "none",
+      "tool": "get_account_summary",
+      "expect": 401,
+      "got": 401,
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_c4/C4_REPORT.md",
+  "observed_utc": "2026-12-21T00:33Z",
+  "tasks": [
+    {
+      "task": "9d4563d700cb\u2026",
+      "command": "start",
+      "status": "AWAITING_REVIEW"
+    },
+    {
+      "task": "3b4ad1433c56\u2026",
+      "command": "inspect",
+      "status": "AWAITING_REVIEW"
+    },
+    {
+      "task": "bdd62f5782fd\u2026",
+      "command": "resume --reject",
+      "status": "REJECTED",
+      "actions_executed": []
+    },
+    {
+      "task": "125ffaf51b69\u2026",
+      "command": "resume (terminal)",
+      "result": "refused"
+    },
+    {
+      "task": "44a5467ad535\u2026",
+      "command": "start (duplicate)",
+      "result": "refused"
+    }
+  ],
+  "reviewer_identity_authenticated": false,
+  "limitation": "reviewer is an asserted label; C4-F1 review bypass via graph"
+}

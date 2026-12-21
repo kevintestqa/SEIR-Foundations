@@ -1,0 +1,22 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_b3/B3_REPORT.md",
+  "observed_utc": "2026-12-20T21:53Z",
+  "proxy_audit_events": 12,
+  "proxy_outcomes": [
+    "allow/OK",
+    "deny/INVALID_INPUT",
+    "deny/POLICY_DENY",
+    "deny/UNAUTHORIZED"
+  ],
+  "gateway_audit_events": 3,
+  "bank_audit_events": 3,
+  "gateway_to_bank_correlation_matched": "3/3",
+  "proxy_to_backend_correlation_matched": "0/3",
+  "secret_and_pattern_hits_in_logs": 0,
+  "signed_emitters": false,
+  "limitation": "logs are unsigned; D2 signers not deployed"
+}

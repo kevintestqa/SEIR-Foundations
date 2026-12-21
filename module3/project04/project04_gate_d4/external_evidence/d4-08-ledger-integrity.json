@@ -1,0 +1,19 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_a2/A2_REPORT.md, project04_gate_a4/A4_REPORT.md",
+  "reader_role": "seir_bank_reader",
+  "reader_privileges": {
+    "accounts": "SELECT",
+    "transfers": "SELECT",
+    "ledger_entries": "none"
+  },
+  "write_attempts_as_reader": "UPDATE/INSERT/DELETE/CREATE denied (42501)",
+  "a4_verify_task": "READ_ROLE_LEAST_PRIVILEGE_OK",
+  "balances_before_after_task_replacement": {
+    "1001": "982.25 / 982.25",
+    "1002": "517.75 / 517.75"
+  }
+}

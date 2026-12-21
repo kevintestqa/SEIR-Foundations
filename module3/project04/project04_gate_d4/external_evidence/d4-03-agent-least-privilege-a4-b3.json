@@ -1,0 +1,51 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_a4/A4_REPORT.md, project04_gate_b3/B3_REPORT.md",
+  "mcp_tools_listed": [
+    "get_account_summary",
+    "get_transaction_history"
+  ],
+  "write_tool_attempt": "transfer_funds -> 400",
+  "iam_policy_simulation": "18/18 as expected (execution roles read only their secrets; task roles hold no permissions)",
+  "legacy_a4_mcp_after_retirement": {
+    "desired": 0,
+    "running": 0
+  },
+  "client_sg_port_checks": [
+    {
+      "check": "tcp",
+      "host": "mcp-auth.seir-b3.internal",
+      "port": 8000,
+      "expect": "open",
+      "got": "open",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "mcp-auth.seir-b3.internal",
+      "port": 8001,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "mcp-auth.seir-b3.internal",
+      "port": 8181,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    },
+    {
+      "check": "tcp",
+      "host": "bank.seir-b3.internal",
+      "port": 8765,
+      "expect": "blocked",
+      "got": "blocked",
+      "pass": true
+    }
+  ]
+}

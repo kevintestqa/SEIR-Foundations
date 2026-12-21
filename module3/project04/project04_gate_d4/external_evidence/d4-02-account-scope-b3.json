@@ -1,0 +1,30 @@
+{
+  "observed_by": "Kevin Willocks (student)",
+  "account": "4615\u20267802 (redacted)",
+  "region": "us-east-1",
+  "synthetic_data_only": true,
+  "source": "project04_gate_b3/B3_REPORT.md",
+  "observed_utc": "2026-12-20T21:45Z",
+  "allowed_entitled_account_1001": [
+    {
+      "check": "call",
+      "token": "observer",
+      "tool": "get_account_summary",
+      "expect": 200,
+      "got": 200,
+      "pass": true
+    }
+  ],
+  "denied_out_of_scope_account_9999": [
+    {
+      "check": "call",
+      "token": "observer",
+      "tool": "get_account_summary",
+      "expect": 403,
+      "got": 403,
+      "pass": true
+    }
+  ],
+  "bank_adapter_calls_for_denied_requests": 0,
+  "note": "bank_read audit showed only the allowed calls (3 events for 3 proxy allows)"
+}
