@@ -32,8 +32,8 @@ jobs:
       run:
         working-directory: module3/project04/project04_gate_${{ matrix.gate }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -57,8 +57,8 @@ jobs:
       run:
         working-directory: module3/project04/qa
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -77,7 +77,7 @@ jobs:
     name: OPA policy tests (pinned 1.10.1)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: opa test in the image B3 deploys
         run: |
           for gate in b2 b3 b4; do
@@ -90,7 +90,7 @@ jobs:
     name: shell script syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: bash -n on every Project 04 and Lab 03 script
         run: |
           set -e
