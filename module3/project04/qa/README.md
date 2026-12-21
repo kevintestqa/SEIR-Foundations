@@ -8,6 +8,7 @@ tests against the **deployed** system, written as Gherkin so the feature files d
 
 | Feature file | What it proves | How | A4 criteria |
 |---|---|---|---|
+| `features/static_regressions.feature` | Offline regression checks for every defect that reached a deployment or live test: A-record `ServiceRegistries` without ContainerPort, valid OPA log level, audit logging configured in every B3 entrypoint, audit on / httpx off after the MCP SDK loads, `nbf` optional, copied modules identical, no internet-wide ingress, private encrypted RDS, cfn-lint clean | Reads files; imports gate code in a subprocess | Regressions A1-F6, B2-F1/F2, B3-F1..F4, A4-F3 |
 | `features/a4_network_boundaries.feature` | Every security group allows only its intended caller; the gateway has no route to RDS; no public IPs, internet gateway routes or new load balancers | EC2, ECS and ELB describe APIs | 2, 3, 4 |
 | `features/a4_iam_least_privilege.feature` | Each execution role reads only its own task's secrets; application task roles have no AWS permissions | IAM policy simulation (no secrets read) | 5 |
 | `features/a4_task_definitions.feature` | The running gateway task has no DB credential; the bank task has only the reader credential; images pinned by digest; ECR immutable and scanned | ECS and ECR describe APIs | 1, 5 |
@@ -58,6 +59,20 @@ The B2 identity feature needs the Cognito stack (`../identity`) and a local B2 s
 ```bash
 python -m pytest -m local -v                    # real Cognito tokens against the local proxy; stops/starts OPA once
 ```
+
+## Continuous integration
+
+`.github/workflows/project04-qa.yml` runs on every push that touches Project 04, with no AWS credentials:
+
+| Job | What it runs |
+|---|---|
+| `gate-unit-tests` | Each gate's own test suite (A2–D4, 13 jobs), regenerating the D3 report D4 needs |
+| `qa-features` | `pytest -m "static or gate_c2 or gate_c3 or gate_d1 or gate_d2 or gate_d3"` (103 scenarios) |
+| `opa-policy` | `opa test` for B2, B3 and B4 policies in the pinned `openpolicyagent/opa:1.10.1` image |
+| `shell-syntax` | `bash -n` on every gate, ops and Lab 03 script |
+
+Run the same checks locally with `bash qa/run_local.sh` (set `PYTHON` to your venv's interpreter). Cloud features
+(`-m "aws or invpc"`, `-m local` for the B2 identity feature) stay manual because they need deployed stacks.
 
 ## Design notes
 

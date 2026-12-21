@@ -1,0 +1,99 @@
+# Project 04 QA layer (student addition): runs every offline check on each push.
+# No AWS credentials are used; cloud features (qa -m "aws or invpc") run manually against deployed stacks.
+name: project04-qa
+
+on:
+  push:
+    paths:
+      - "module3/project04/**"
+      - "module3/seir_module3_lab03_gate02/infra/**"
+      - ".github/workflows/project04-qa.yml"
+  pull_request:
+    paths:
+      - "module3/project04/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project04-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate-unit-tests:
+    name: unit tests (${{ matrix.gate }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [a2, a3, a4, b2, b3, b4, c2, c3, c4, d1, d2, d3, d4]
+    defaults:
+      run:
+        working-directory: module3/project04/project04_gate_${{ matrix.gate }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install gate requirements
+        run: |
+          python -m pip install -r requirements.txt
+          # B3/B4 tests import yaml, which their requirements omit (B3-F6).
+          python -m pip install pyyaml
+      - name: Regenerate the D3 report D4's tests read (removed upstream, D4-F1)
+        if: matrix.gate == 'd4'
+        run: |
+          mkdir -p evidence_output
+          python -m adversarial.cli --input fixtures/d3-request.json --output evidence_output/d3-offline-report.json
+      - name: Run gate tests
+        run: python -m pytest -q -p no:cacheprovider
+
+  qa-features:
+    name: QA features (static + local, offline)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: module3/project04/qa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install QA and gate dependencies
+        run: |
+          python -m pip install -r requirements.txt "cfn-lint>=1,<2"
+          python -m pip install -r ../project04_gate_b3/requirements.txt pyyaml
+          python -m pip install -r ../project04_gate_c3/requirements.txt
+          python -m pip install -r ../project04_gate_d2/requirements.txt
+      - name: Run static regressions and offline gate features
+        run: >
+          python -m pytest -v -p no:cacheprovider
+          -m "static or gate_c2 or gate_c3 or gate_d1 or gate_d2 or gate_d3"
+
+  opa-policy:
+    name: OPA policy tests (pinned 1.10.1)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: opa test in the image B3 deploys
+        run: |
+          for gate in b2 b3 b4; do
+            echo "== project04_gate_${gate}/policies"
+            docker run --rm -v "$PWD/module3/project04/project04_gate_${gate}/policies:/policies:ro" \
+              openpolicyagent/opa:1.10.1 test /policies -v
+          done
+
+  shell-syntax:
+    name: shell script syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n on every Project 04 and Lab 03 script
+        run: |
+          set -e
+          for f in module3/project04/*/scripts/*.sh module3/project04/ops/*.sh module3/seir_module3_lab03_gate02/scripts/*.sh; do
+            bash -n "$f" && echo "ok $f"
+          done
